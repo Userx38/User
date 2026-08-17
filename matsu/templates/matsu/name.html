@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MATSU_MAILBOX Terminal Access</title>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: #1a2327;
+            background-image: radial-gradient(#2a383f 15%, transparent 16%), radial-gradient(#2a383f 15%, transparent 16%);
+            background-size: 60px 60px;
+            background-position: 0 0, 30px 30px;
+            color: #d8f3dc;
+            font-family: 'Share Tech Mono', monospace;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; overflow: hidden;
+            perspective: 1200px;
+        }
+        .terminal-card {
+            background-color: rgba(22, 33, 38, 0.95);
+            border: 2px solid #fcaa67; border-radius: 8px;
+            box-shadow: 0 0 25px rgba(252, 170, 103, 0.3), inset 0 0 15px rgba(252, 170, 103, 0.1);
+            width: 480px; max-width: 90%; text-align: center; overflow: hidden;
+            transition: opacity 0.5s ease;
+        }
+        .terminal-header {
+            border-bottom: 2px solid #fcaa67; padding: 12px 16px;
+            display: flex; align-items: center; gap: 10px;
+            background-color: rgba(252, 170, 103, 0.05);
+        }
+        .terminal-title { color: #fcaa67; font-size: 1.1rem; font-weight: bold; }
+        .terminal-body { padding: 24px 20px; }
+        .subtitle { color: #52b788; font-size: 0.85rem; margin-bottom: 20px; }
+        .question-text {
+            color: #fcaa67; font-size: 1.15rem; letter-spacing: 1px;
+            margin: 15px 0; text-shadow: 0 0 10px rgba(252, 170, 103, 0.6); line-height: 1.4;
+        }
+        .input-group { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 15px; }
+        .input-label { color: #fcaa67; font-weight: bold; }
+        input[type="text"] {
+            background-color: #121a1d; border: 1.5px solid #52b788; border-radius: 4px;
+            color: #52b788; font-family: 'Share Tech Mono', monospace; font-size: 1rem;
+            padding: 8px 12px; outline: none; box-shadow: 0 0 8px rgba(82, 183, 136, 0.3);
+            width: 280px; text-align: center;
+        }
+        .btn-group { display: flex; justify-content: center; gap: 15px; margin-top: 15px; }
+        .btn {
+            background-color: #2b3a42; border: 1px solid #6c757d; border-radius: 4px;
+            color: #fcaa67; font-family: 'Share Tech Mono', monospace; font-size: 0.95rem;
+            padding: 8px 18px; cursor: pointer; transition: all 0.2s;
+        }
+        .btn:hover { background-color: #384952; border-color: #fcaa67; }
+        .btn-yes:hover { border-color: #52b788; color: #52b788; }
+        .btn-no:hover { border-color: #e63946; color: #e63946; }
+        .error-msg { color: #e63946; font-size: 0.9rem; margin-top: 15px; text-shadow: 0 0 5px rgba(230, 57, 70, 0.5); }
+        
+        .system-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%; background-color: #0d1315;
+            border-top: 1px solid #2b3a42; color: #6c757d; font-size: 0.75rem; padding: 6px 15px;
+        }
+
+        /* --- 3D BLUE PAPER AIRPLANE & FLIGHT PATH --- */
+        #plane-container {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none; display: flex; justify-content: center; align-items: center; z-index: 100;
+        }
+
+        .paper-plane-svg {
+            width: 150px; height: 150px; opacity: 0;
+            filter: drop-shadow(0px 20px 15px rgba(0, 0, 0, 0.45));
+            transform-style: preserve-3d;
+            transform-origin: center center;
+        }
+
+        .fly-and-land {
+            animation: realisticFlightPath 4.5s cubic-bezier(0.42, 0, 0.25, 1) forwards;
+        }
+
+        @keyframes realisticFlightPath {
+            0% {
+                opacity: 0;
+                transform: translate3d(-90vw, 60vh, 400px) rotateX(25deg) rotateY(-50deg) rotateZ(-35deg) scale(0.3);
+            }
+            10% { opacity: 1; }
+            30% { transform: translate3d(35vw, -35vh, 200px) rotateX(-15deg) rotateY(40deg) rotateZ(45deg) scale(0.75); }
+            55% { transform: translate3d(-25vw, -20vh, 100px) rotateX(10deg) rotateY(-30deg) rotateZ(-25deg) scale(0.85); }
+            80% { transform: translate3d(0vw, -12vh, 40px) rotateX(-8deg) rotateY(10deg) rotateZ(5deg) scale(1.05); }
+            100% {
+                opacity: 1;
+                transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
+            }
+        }
+
+        /* --- UNFOLDING LETTER CONTAINER & SEQUENCED STAGES --- */
+        .letter-card {
+            display: none; position: relative; background: #fffdf0; color: #1a2327;
+            border: 2px solid #fcaa67; border-radius: 8px; padding: 35px 25px; width: 480px;
+            max-width: 90%; max-height: 85vh; overflow-y: auto; box-shadow: 0 0 35px rgba(252, 170, 103, 0.5); text-align: center;
+            font-family: 'Share Tech Mono', monospace; z-index: 200;
+        }
+
+        .unfold-letter {
+            animation: unfoldLetter 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes unfoldLetter {
+            0% { transform: scale(0.05) rotateY(90deg); opacity: 0; }
+            100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+        }
+
+        .letter-content { font-size: 1rem; line-height: 1.6; color: #2d3748; white-space: pre-line; margin-bottom: 20px; text-align: left; }
+        .letter-header { font-size: 1.4rem; color: #d97706; font-weight: bold; margin-bottom: 20px; border-bottom: 2px dashed #fcaa67; padding-bottom: 8px; text-align: center; }
+        .letter-signature { text-align: right; margin-top: 15px; font-weight: bold; color: #d97706; }
+        
+        .big-yes {
+            font-size: 3.2rem;
+            color: #52b788;
+            font-weight: bold;
+            text-shadow: 0 0 15px rgba(82, 183, 136, 0.6);
+            margin-top: 15px;
+            text-align: center;
+            animation: pulseYes 1.5s infinite ease-in-out;
+        }
+
+        @keyframes pulseYes {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="terminal-card" id="main-terminal">
+    <div class="terminal-header">
+        <span style="color: #fcaa67;">📬</span>
+        <span class="terminal-title">SECURE ACCESS</span>
+    </div>
+
+    <div class="terminal-body">
+        {% if step == "login" %}
+            <div class="subtitle">AUTHORIZED PERSONNEL ONLY</div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="step" value="login">
+                <div class="input-group">
+                    <label class="input-label" for="user_name">IDENTITY:</label>
+                    <input type="text" id="user_name" name="user_name" autofocus required autocomplete="off">
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn">AUTHENTICATE</button>
+                </div>
+            </form>
+
+        {% elif step == "question_1" %}
+            <div class="subtitle"> IDENTITY CONFIRMED </div>
+            <div class="question-text">DO YOU LOVE ME?</div>
+            <form method="POST">
+                {% csrf_token %}
+                <div class="btn-group">
+                    <button type="submit" name="step" value="clicked_yes" class="btn btn-yes">YES</button>
+                    <button type="submit" name="step" value="clicked_no" class="btn btn-no">NO</button>
+                </div>
+            </form>
+
+        {% elif step == "forced_yes" %}
+            <div class="subtitle"> SYSTEM OVERRIDE </div>
+            <div class="question-text">DO YOU LOVE ME? YOU HAVE NO CHOICE HAHAHAHHA</div>
+            <form method="POST">
+                {% csrf_token %}
+                <div class="btn-group">
+                    <button type="submit" name="step" value="clicked_forced_yes" class="btn btn-yes">YES</button>
+                    <button type="submit" name="step" value="clicked_forced_yes" class="btn btn-yes">YES</button>
+                </div>
+            </form>
+
+        {% elif step == "question_first_msg" %}
+            <div class="subtitle"></div>
+            <div class="question-text">WHEN WAS THE FIRST TIME YOU MESSAGED ME?</div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="step" value="submit_first_msg">
+                <div class="input-group">
+                    <input type="text" name="first_msg_date" placeholder="Anong dateeee?" autofocus required autocomplete="off">
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-yes">SUBMIT</button>
+                </div>
+            </form>
+
+        {% elif step == "question_continuous" %}
+            <div class="subtitle"></div>
+            <div class="question-text">WHEN DID OUR CONTINUOUS CONVERSATION START?</div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="step" value="submit_continuous">
+                <div class="input-group">
+                    <input type="text" name="continuous_date" placeholder="ayy nako pag ikaw nagkamali dito" autofocus required autocomplete="off">
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-yes">SUBMIT</button>
+                </div>
+            </form>
+
+        {% elif step == "question_reason" %}
+            <div class="subtitle"></div>
+            <div class="question-text">WE TALKED BECAUSE OF?</div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="step" value="submit_reason">
+                <div class="input-group">
+                    <input type="text" name="reason_text" placeholder="Bakit nga baaaa?" autofocus required autocomplete="off">
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-yes">SUBMIT</button>
+                </div>
+            </form>
+
+        {% elif step == "question_first_date" %}
+            <div class="subtitle"></div>
+            <div class="question-text">WHEN WAS OUR FIRST DATE?</div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="step" value="submit_first_date">
+                <div class="input-group">
+                    <input type="text" name="first_date" placeholder="anek?" autofocus required autocomplete="off">
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-yes">SUBMIT</button>
+                </div>
+            </form>
+
+        {% elif step == "question_date_location" %}
+            <div class="subtitle"></div>
+            <div class="question-text">WHERE TOOO?</div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="step" value="submit_date_location">
+                <div class="input-group">
+                    <input type="text" name="date_location" placeholder="Saan nga ba?" autofocus required autocomplete="off">
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn btn-yes">SUBMIT</button>
+                </div>
+            </form>
+
+        {% elif step == "intermission" %}
+            <div class="subtitle"> VERIFICATION COMPLETE </div>
+            <div class="question-text" style="text-transform: none;">okay tama na yon tinatamad na me mag isip question</div>
+            <form method="POST">
+                {% csrf_token %}
+                <div class="btn-group">
+                    <button type="submit" name="step" value="submit_intermission" class="btn btn-yes">PROCEED</button>
+                </div>
+            </form>
+
+        {% elif step == "congratulations" %}
+            <div class="subtitle">SYSTEM UNLOCKED </div>
+            <div class="question-text" style="text-transform: none;">congratulations alam mooo, naremmeber mo, i love youuuu</div>
+            <div class="btn-group">
+                <button type="button" class="btn btn-yes" onclick="startPlaneAnimation()">OPEN MO DIS</button>
+            </div>
+        {% endif %}
+
+        {% if error %}
+            <div class="error-msg"> ERROR  {{ error }}</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 3D Blue Aerodynamic Paper Airplane -->
+<div id="plane-container">
+    <svg id="paper-plane" class="paper-plane-svg" viewBox="0 0 500 500">
+        <polygon points="250,40 40,340 250,280" fill="#2563eb" />
+        <polygon points="250,40 30,330 250,280" fill="#3b82f6" />
+        <polygon points="30,330 130,390 250,280" fill="#1d4ed8" />
+        <polygon points="250,40 470,330 250,280" fill="#60a5fa" />
+        <polygon points="470,330 370,390 250,280" fill="#2563eb" />
+        <polygon points="250,40 250,430 235,280" fill="#1e40af" />
+        <polygon points="250,40 250,430 265,280" fill="#1d4ed8" />
+    </svg>
+</div>
+
+<!-- Interactive Message Sequence Card -->
+<div id="final-letter" class="letter-card">
+    <div class="letter-header">💌 SPECIAL MESSAGE 💌</div>
+    
+    <!-- Stage 1 -->
+    <div id="msg-stage-1">
+        <div class="letter-content">Hi Love!
+
+Two years ago, like what I've said, I wasn't looking for love or like someone na ieentertain. But then I wasn't expect na yung nasa mind ko not to entertain someone will change because of that one message, at sayo yon. The first time you message, "hi prenny" pa nga e HAHAHAHAH and we talk for like several hours and out of nowhere biglang nagwawait ako ng response mo, like what? bakit? HAHHAAHHAHA tanda ko yun August 15 last convo, last pa ko nagreply tas di ka nagmessage o seen man lang, famous aaa.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(2)">You're getting near</button>
+        </div>
+    </div>
+
+    <!-- Stage 2 -->
+    <div id="msg-stage-2" style="display: none;">
+        <div class="letter-content">Then, August 19, 2024, ayan na HAHHAHAHA idk if matutuwa ako that time sa vog ng taal o malulungkot dahil grabe naman eee. But, thank you Taal HAHHAHA, because if di dahil don walang usapang nagaganap. At first, I wasn't expecting anything like chikahan lang. Then yung message mo na asking about cancellation of classes turns into chikahan, na yung dapat seconds, minutes of asking about cancellation became hours of talking, and kwentuhan. I wasn't aware na I'm enjoying talking to you not until I realized that I became more talkative, I'm sharing things na, and checking messages every minute.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(3)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 3 -->
+    <div id="msg-stage-3" style="display: none;">
+        <div class="letter-content">That one question where our conversation started is nagtuloy tuloy, ilang hours and surprisingly inabot ng days. I really enjoyed talking to you. I feel safe with a short span of time talking with you, yun ang isa sa napansin ko. Because I'm not a person na nag eexpect, di talaga ko nag expect na may something so in my mind it was only a friend na nag eenjoy na chumika sakin. Diba sabi ko sayo di me nag eexpect ng something unless stated.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(4)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 4 -->
+    <div id="msg-stage-4" style="display: none;">
+        <div class="letter-content">FF, the day you confess, ampanget pa ng pagkaka confess mo kasi if di pa ko nakaramdam ng selos di ka aamin, at masama pa ikaw pa nagalit. Hanep naman yon ee HAHAHHA. That was the time I cried sm, kasi like anlala ng argument tas mas pinili mo maging cold at di ako kausapin after you confess. Sakit naman ee bwiset HAHAHHA. But after that, things worked. October 1, 2024, inaya mo me magdate for the first time. Sobrang kabado ko that time kasi baka may makakita also gabi na, maya maya hahanapin na ko but then sumama pa rin ako sayo.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(5)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 5 -->
+    <div id="msg-stage-5" style="display: none;">
+        <div class="letter-content">I was happy na I experience mostly my first time sayooooo. Thank you sa lahat ng pagtitiis, sa pag intindi sakin at sa attitude ko, sa paghandle sakin pag tinotopak ako, and for always being their when I need you. Thank you for being the best partner at the same time for being my bestfriend, I really really appreciate it. Thank you for treating me nicely, na kahit naiinis kana minsan e di moko sinisigawan o sinasaktan.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(6)">NEXT</button>
+        </div>
+    </div>
+    
+
+    <!-- Stage 6 -->
+    <div id="msg-stage-6" style="display: none;">
+        <div class="letter-content">Pasensya kana sakin minsan aaa, mabilis ako magalit o mainis, kung minsan ay may nasasabi akong di maganda, pasensya.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(7)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 7 -->
+    <div id="msg-stage-7" style="display: none;">
+        <div class="letter-content">Salamat sa dalawang taon ng paghihintay, pag eeffort, pagtitiis, at pagsama. Sobrang naappreciate ko yon at forever kong ittreasure lahat ng yon. Madami pa ko want sabihin, pero isa lang ang masasabi ko, thank you for that one question because if di dahil don walang 2 years na kasama ka.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(8)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 8 -->
+    <div id="msg-stage-8" style="display: none;">
+        <div class="letter-content">Pasensya kana sa magiging decision kong to aaa. Sorryyy, sana kahit ganon maging masaya ka pa rin.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(9)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 9 -->
+    <div id="msg-stage-9" style="display: none;">
+        <div class="letter-content">Lagi mong tatandaan. Sobrang grateful ako na God, gave me the chance to know you.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(10)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 10 -->
+    <div id="msg-stage-10" style="display: none;">
+        <div class="letter-content">Mahal na mahal kita.</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(11)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 11 -->
+    <div id="msg-stage-11" style="display: none;">
+        <div class="letter-content">Till next time mahal</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(12)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 12 -->
+    <div id="msg-stage-12" style="display: none;">
+        <div class="letter-content">I'm sorry...</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(13)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 13 -->
+    <div id="msg-stage-13" style="display: none;">
+        <div class="letter-content">I didn't mean to</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(14)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 14 -->
+    <div id="msg-stage-14" style="display: none;">
+        <div class="letter-content">.....</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(15)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 15 -->
+    <div id="msg-stage-15" style="display: none;">
+        <div class="letter-content">.....</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(16)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 16 -->
+    <div id="msg-stage-16" style="display: none;">
+        <div class="letter-content">.....</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(17)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 17 -->
+    <div id="msg-stage-17" style="display: none;">
+        <div class="letter-content">.....</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(18)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 18 -->
+    <div id="msg-stage-18" style="display: none;">
+        <div class="letter-content">.....</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(19)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 19 -->
+    <div id="msg-stage-19" style="display: none;">
+        <div class="letter-content">Sorry talaga aaa</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(20)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 20 -->
+    <div id="msg-stage-20" style="display: none;">
+        <div class="letter-content">Matagal ko na dapat sasabihin to</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(21)">NEXT</button>
+        </div>
+    </div>
+    
+    <!-- Stage 21 -->
+    <div id="msg-stage-21" style="display: none;">
+        <div class="letter-content">hmmm</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(22)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 22 -->
+    <div id="msg-stage-22" style="display: none;">
+        <div class="letter-content">Stop kana huhu</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(23)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 23 -->
+    <div id="msg-stage-23" style="display: none;">
+        <div class="letter-content">Sorry</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(24)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 24 -->
+    <div id="msg-stage-24" style="display: none;">
+        <div class="letter-content">Kasiii</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(25)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 25 -->
+    <div id="msg-stage-25" style="display: none;">
+        <div class="letter-content">aaahhmmm</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(26)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 26 -->
+    <div id="msg-stage-26" style="display: none;">
+        <div class="letter-content">Ganto kasi</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(27)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 27 -->
+    <div id="msg-stage-27" style="display: none;">
+        <div class="letter-content">Like I just want you to stoppp</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(28)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 28 -->
+    <div id="msg-stage-28" style="display: none;">
+        <div class="letter-content">Kasi ngaaa</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(29)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 29 -->
+    <div id="msg-stage-29" style="display: none;">
+        <div class="letter-content">Kasiiiiii</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(30)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 30 -->
+    <div id="msg-stage-30" style="display: none;">
+        <div class="letter-content">Are you ready? You wanna really know why?</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(31)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 31 -->
+    <div id="msg-stage-31" style="display: none;">
+        <div class="letter-content">Eto naaaa</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(32)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 32 -->
+    <div id="msg-stage-32" style="display: none;">
+        <div class="letter-content">....</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(33)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 33 -->
+    <div id="msg-stage-33" style="display: none;">
+        <div class="letter-content">Let's start counting months together!</div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-yes" onclick="nextStage(34)">NEXT</button>
+        </div>
+    </div>
+
+    <!-- Stage 34 -->
+    <div id="msg-stage-34" style="display: none;">
+        <div class="letter-content">You can now have my...</div>
+        <div class="big-yes">YES! ❤️</div>
+        <div class="letter-signature">- Badet</div>
+    </div>
+</div>
+
+<div class="system-bar">
+    JAN  MATSU APP // SESSION ID: 0xF3A1  [ACTIVE]...
+</div>
+
+<script>
+    function startPlaneAnimation() {
+        const terminal = document.getElementById('main-terminal');
+        const plane = document.getElementById('paper-plane');
+        const letter = document.getElementById('final-letter');
+
+        terminal.style.opacity = '0';
+        setTimeout(() => { terminal.style.display = 'none'; }, 400);
+
+        setTimeout(() => {
+            plane.classList.add('fly-and-land');
+        }, 200);
+
+        setTimeout(() => {
+            plane.style.transition = 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)';
+            plane.style.transform = 'scale(0.1) rotateY(90deg)';
+            plane.style.opacity = '0';
+
+            setTimeout(() => {
+                letter.style.display = 'block';
+                letter.classList.add('unfold-letter');
+            }, 250);
+        }, 4700);
+    }
+
+    function nextStage(stageNum) {
+        for (let i = 1; i <= 34; i++) {
+            const el = document.getElementById(`msg-stage-${i}`);
+            if (el) el.style.display = 'none';
+        }
+        const currentStage = document.getElementById(`msg-stage-${stageNum}`);
+        if (currentStage) {
+            currentStage.style.display = 'block';
+        }
+    }
+</script>
+
+</body>
+</html>
